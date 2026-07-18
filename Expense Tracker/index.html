@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LedgerFlow - Expense Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .glass-card {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+
+    <!-- Navbar branding -->
+    <header class="border-b border-slate-900 bg-slate-950/50 sticky top-0 z-50 backdrop-blur-md px-6 py-4">
+        <div class="max-w-6xl mx-auto flex items-center space-x-2.5">
+            <div class="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center text-slate-950 font-black text-lg">¥</div>
+            <span class="text-lg font-bold tracking-tight">LedgerFlow</span>
+        </div>
+    </header>
+
+    <!-- Workspace container grid -->
+    <main class="flex-1 max-w-6xl w-full mx-auto p-6 grid grid-cols-1 lg:grid-cols-3 gap-8">
+        
+        <!-- Left Metrics and Entry Form Section -->
+        <div class="lg:col-span-1 space-y-6">
+            <!-- Dynamic balance overview layout card -->
+            <div class="glass-card p-6 rounded-2xl shadow-xl">
+                <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Net Wallet Balance</span>
+                <h1 id="total-balance" class="text-3xl font-bold mt-1 tracking-tight text-white">$0.00</h1>
+                
+                <div class="grid grid-cols-2 gap-4 mt-6 pt-4 border-t border-slate-800/60">
+                    <div>
+                        <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Total Income</span>
+                        <span id="total-income" class="text-base font-bold text-emerald-400 mt-0.5 block">+$0.00</span>
+                    </div>
+                    <div>
+                        <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Expenses</span>
+                        <span id="total-expense" class="text-base font-bold text-rose-400 mt-0.5 block">-$0.00</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Transaction submission block -->
+            <div class="glass-card p-6 rounded-2xl shadow-xl">
+                <h3 class="font-bold text-sm text-slate-300 uppercase tracking-wider mb-4">Record Transaction</h3>
+                <form id="transaction-form" class="space-y-4">
+                    <div>
+                        <label class="sr-only">Description</label>
+                        <input type="text" id="desc-input" required class="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all" placeholder="Item description...">
+                    </div>
+                    <div>
+                        <label class="sr-only">Absolute Value Amount</label>
+                        <input type="number" id="amount-input" step="0.01" min="0.01" required class="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all" placeholder="Amount ($)">
+                    </div>
+                    <div>
+                        <label class="sr-only">Classification Flow Selection</label>
+                        <select id="type-select" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all">
+                            <option value="income">Income Flow</option>
+                            <option value="expense">Expense Deduction</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="w-full py-2.5 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-sm rounded-xl transition-colors shadow-lg shadow-emerald-500/5">Add Entry</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Right Transaction Log Timeline Grid Area -->
+        <div class="lg:col-span-2 glass-card rounded-2xl p-6 shadow-xl flex flex-col h-[525px]">
+            <h3 class="font-bold text-sm text-slate-300 uppercase tracking-wider mb-4">Historical Transaction Activity Logs</h3>
+            <div id="history-list" class="flex-1 overflow-y-auto space-y-3 pr-2 border-t border-slate-800/40 pt-4">
+                <!-- Log row components generated here -->
+            </div>
+        </div>
+    </main>
+
+    <!-- Client Runtime Core Logic Controller Script -->
+    <script>
+        const balanceEl = document.getElementById('total-balance');
+        const incomeEl = document.getElementById('total-income');
+        const expenseEl = document.getElementById('total-expense');
+        const historyList = document.getElementById('history-list');
+        const form = document.getElementById('transaction-form');
+
+        // Fetch application states from backend API
+        async function fetchSystemState() {
+            try {
+                const response = await fetch('/api/transactions');
+                const data = await response.json();
+                updateDOM(data);
+            } catch (err) {
+                console.error("System pipeline metrics failure:", err);
+            }
+        }
+
+        function updateDOM(data) {
+            // Update financial text metrics elements safely
+            balanceEl.textContent = `$${data.summary.balance.toFixed(2)}`;
+            incomeEl.textContent = `+$${data.summary.income.toFixed(2)}`;
+            expenseEl.textContent = `-$${data.summary.expense.toFixed(2)}`;
+
+            historyList.innerHTML = '';
+            if (data.transactions.length === 0) {
+                historyList.innerHTML = `<div class="text-center py-20 text-sm text-slate-500">No matching historical balances entries present.</div>`;
+                return;
+            }
+
+            data.transactions.forEach(t => {
+                const dateStr = new Date(t.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+                const row = document.createElement('div');
+                
+                const typeAccent = t.type === 'income' 
+                    ? 'border-l-4 border-emerald-500 bg-emerald-500/5' 
+                    : 'border-l-4 border-rose-500 bg-rose-500/5';
+                const sign = t.type === 'income' ? '+' : '-';
+                const valueColor = t.type === 'income' ? 'text-emerald-400' : 'text-rose-400';
+
+                row.className = `flex items-center justify-between p-4 rounded-xl border border-slate-900 ${typeAccent} group hover:border-slate-800 transition-all`;
+                row.innerHTML = `
+                    <div class="flex items-center space-x-3 max-w-[70%]">
+                        <div>
+                            <p class="font-semibold text-sm text-slate-200 truncate leading-snug">${escapeHTML(t.description)}</p>
+                            <span class="text-[10px] font-medium text-slate-500 block mt-0.5">${dateStr}</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <span class="font-bold text-sm tracking-tight ${valueColor}">${sign}$${t.amount.toFixed(2)}</span>
+                        <button onclick="dropTransaction('${t.id}')" class="text-slate-600 hover:text-rose-400 p-1 rounded transition-colors opacity-100 sm:opacity-0 group-hover:opacity-100" title="Delete entry">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-4v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        </button>
+                    </div>
+                `;
+                historyList.appendChild(row);
+            });
+        }
+
+        // Form submission post pipeline mapping 
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const description = document.getElementById('desc-input').value;
+            const amount = document.getElementById('amount-input').value;
+            const type = document.getElementById('type-select').value;
+
+            try {
+                const res = await fetch('/api/transactions', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ description, amount, type })
+                });
+
+                if (res.ok) {
+                    form.reset();
+                    fetchSystemState();
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        });
+
+        // Drop historical data pipeline mapping
+        async function dropTransaction(id) {
+            try {
+                const res = await fetch(`/api/transactions/${id}`, { method: 'DELETE' });
+                if (res.ok) fetchSystemState();
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag));
+        }
+
+        // Run application bootstrapper sequence
+        window.addEventListener('DOMContentLoaded', fetchSystemState);
+    </script>
+</body>
+</html>
